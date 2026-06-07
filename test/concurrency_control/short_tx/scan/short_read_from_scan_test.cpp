@@ -1,5 +1,4 @@
 
-#include <string.h>
 #include <string>
 
 #include "shirakami/interface.h"
@@ -75,19 +74,19 @@ TEST_F(simple_scan, read_from_scan) { // NOLINT
                                     scan_endpoint::INCLUSIVE, handle));
     // range : k, k2, k3
     ASSERT_EQ(Status::OK, read_key_from_scan(s, handle, sb));
-    ASSERT_EQ(memcmp(sb.data(), k.data(), k.size()), 0);
+    ASSERT_EQ(sb, k);
     ASSERT_EQ(Status::OK, read_value_from_scan(s, handle, sb));
-    ASSERT_EQ(memcmp(sb.data(), v1.data(), v1.size()), 0);
+    ASSERT_EQ(sb, v1);
     ASSERT_EQ(Status::OK, next(s, handle));
     ASSERT_EQ(Status::OK, read_key_from_scan(s, handle, sb));
-    ASSERT_EQ(memcmp(sb.data(), k2.data(), k2.size()), 0);
+    ASSERT_EQ(sb, k2);
     ASSERT_EQ(Status::OK, read_value_from_scan(s, handle, sb));
-    ASSERT_EQ(memcmp(sb.data(), v2.data(), v2.size()), 0);
+    ASSERT_EQ(sb, v2);
     ASSERT_EQ(Status::OK, next(s, handle));
     ASSERT_EQ(Status::OK, read_key_from_scan(s, handle, sb));
-    ASSERT_EQ(memcmp(sb.data(), k3.data(), k3.size()), 0);
+    ASSERT_EQ(sb, k3);
     ASSERT_EQ(Status::OK, read_value_from_scan(s, handle, sb));
-    ASSERT_EQ(memcmp(sb.data(), v1.data(), v1.size()), 0);
+    ASSERT_EQ(sb, v1);
     ASSERT_EQ(Status::WARN_SCAN_LIMIT, next(s, handle));
     ASSERT_EQ(Status::OK, commit(s)); // NOLINT
 
@@ -125,7 +124,7 @@ TEST_F(simple_scan, read_from_scan) { // NOLINT
     ASSERT_EQ(Status::WARN_NOT_FOUND, read_key_from_scan(s, handle, sb));
     ASSERT_EQ(Status::OK, next(s, handle));
     ASSERT_EQ(Status::OK, read_key_from_scan(s, handle, sb));
-    ASSERT_EQ(memcmp(sb.data(), k2.data(), k2.size()), 0);
+    ASSERT_EQ(sb, k2);
     ASSERT_EQ(Status::OK, leave(s));
     ASSERT_EQ(Status::OK, leave(s2));
 }

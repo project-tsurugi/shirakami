@@ -182,22 +182,22 @@ TEST_F(simple_scan, scan_range_endpoint2) { // NOLINT
         ASSERT_EQ(Status::OK, open_scan(s, st, "", scan_endpoint::INF, "",
                                         scan_endpoint::INF, handle));
         ASSERT_EQ(Status::OK, read_key_from_scan(s, handle, sb));
-        ASSERT_EQ(memcmp(sb.data(), r1.data(), r1.size()), 0);
+        ASSERT_EQ(sb, r1);
         ASSERT_EQ(Status::OK, next(s, handle));
         ASSERT_EQ(Status::OK, read_key_from_scan(s, handle, sb));
-        ASSERT_EQ(memcmp(sb.data(), r2.data(), r2.size()), 0);
+        ASSERT_EQ(sb, r2);
         ASSERT_EQ(Status::OK, next(s, handle));
         ASSERT_EQ(Status::OK, read_key_from_scan(s, handle, sb));
-        ASSERT_EQ(memcmp(sb.data(), r3.data(), r3.size()), 0);
+        ASSERT_EQ(sb, r3);
         ASSERT_EQ(Status::OK, next(s, handle));
         ASSERT_EQ(Status::OK, read_key_from_scan(s, handle, sb));
-        ASSERT_EQ(memcmp(sb.data(), r4.data(), r4.size()), 0);
+        ASSERT_EQ(sb, r4);
         ASSERT_EQ(Status::OK, next(s, handle));
         ASSERT_EQ(Status::OK, read_key_from_scan(s, handle, sb));
-        ASSERT_EQ(memcmp(sb.data(), r5.data(), r5.size()), 0);
+        ASSERT_EQ(sb, r5);
         ASSERT_EQ(Status::OK, next(s, handle));
         ASSERT_EQ(Status::OK, read_key_from_scan(s, handle, sb));
-        ASSERT_EQ(memcmp(sb.data(), r6.data(), r6.size()), 0);
+        ASSERT_EQ(sb, r6);
         ASSERT_EQ(Status::WARN_SCAN_LIMIT, next(s, handle));
         ASSERT_EQ(Status::OK, commit(s)); // NOLINT
     }
@@ -208,13 +208,13 @@ TEST_F(simple_scan, scan_range_endpoint2) { // NOLINT
         ASSERT_EQ(Status::OK, open_scan(s, st, r3, scan_endpoint::EXCLUSIVE, e,
                                         scan_endpoint::EXCLUSIVE, handle));
         ASSERT_EQ(Status::OK, read_key_from_scan(s, handle, sb));
-        ASSERT_EQ(memcmp(sb.data(), r4.data(), r4.size()), 0);
+        ASSERT_EQ(sb, r4);
         ASSERT_EQ(Status::OK, next(s, handle));
         ASSERT_EQ(Status::OK, read_key_from_scan(s, handle, sb));
-        ASSERT_EQ(memcmp(sb.data(), r5.data(), r5.size()), 0);
+        ASSERT_EQ(sb, r5);
         ASSERT_EQ(Status::OK, next(s, handle));
         ASSERT_EQ(Status::OK, read_key_from_scan(s, handle, sb));
-        ASSERT_EQ(memcmp(sb.data(), r6.data(), r6.size()), 0);
+        ASSERT_EQ(sb, r6);
         ASSERT_EQ(Status::WARN_SCAN_LIMIT, next(s, handle));
         ASSERT_EQ(Status::OK, commit(s)); // NOLINT
     }

@@ -59,12 +59,10 @@ TEST_F(simple_insert, insert) { // NOLINT
         {
             std::string key{};
             rec_ptr->get_key(key);
-            ASSERT_EQ(memcmp(key.data(), key_view.data(), key_view.size()), 0);
+            ASSERT_EQ(key, key_view);
             std::string read_value{};
             rec_ptr->get_value(read_value);
-            ASSERT_EQ(memcmp(read_value.data(), value_view.data(),
-                             value_view.size()),
-                      0);
+            ASSERT_EQ(read_value, value_view);
         }
     };
 

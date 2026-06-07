@@ -1,5 +1,4 @@
 
-#include <string.h>
 #include <mutex>
 #include <string>
 
@@ -78,7 +77,7 @@ TEST_F(storage, multiple_storages) { // NOLINT
     ASSERT_EQ(Status::OK, upsert(token, storage0, k, v1));
     std::string vb{};
     ASSERT_EQ(Status::OK, search_key(token, storage1, k, vb));
-    ASSERT_EQ(memcmp(vb.data(), v0.data(), v0.size()), 0);
+    ASSERT_EQ(vb, v0);
     ASSERT_EQ(Status::OK, commit(token)); // NOLINT
 }
 
