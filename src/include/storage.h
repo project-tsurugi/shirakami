@@ -114,6 +114,7 @@ public:
 
     static Status key_handle_map_get_key_without_lock(Storage storage,
                                                       std::string& out) {
+        // XXX: full scan
         for (auto& itr : key_handle_map_) {
             if (itr.second == storage) {
                 out = itr.first;
