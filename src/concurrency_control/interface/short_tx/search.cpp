@@ -17,7 +17,7 @@
 
 namespace shirakami::short_tx {
 
-static inline Status wp_verify(session* const ti, Storage const st) {
+static inline Status wp_verify(session* const ti, Storage const st, std::string_view const key) {
     wp::wp_meta* wm{};
     auto rc{wp::find_wp_meta(st, wm)};
     if (rc != Status::OK) { return Status::WARN_STORAGE_NOT_FOUND; }
@@ -26,6 +26,8 @@ static inline Status wp_verify(session* const ti, Storage const st) {
     if (find_min_ep != 0 && find_min_ep <= epoch::get_global_epoch()) {
         std::unique_lock<std::mutex> lk{ti->get_mtx_termination()};
         short_tx::abort(ti);
+        std::unique_lock<std::mutex> lk_ri{ti->get_mtx_result_info()};
+        ti->get_result_info().set_key_storage_name(key, st);
         ti->set_result(reason_code::CC_OCC_WP_VERIFY);
         return Status::ERR_CC;
     }
@@ -36,7 +38,7 @@ Status search_key(session* ti, Storage const storage,
                   std::string_view const key, std::string& value,
                   bool const read_value) {
     // check wp
-    auto rc{wp_verify(ti, storage)};
+    auto rc{wp_verify(ti, storage, key)};
     if (rc != Status::OK) { return rc; }
 
     // index access

@@ -1,6 +1,7 @@
 # アボート理由に関して
 
 ## tanabe, 2022/12/6, 2023/10/17
+## and others (see commit log)
 
 - 本資料は reason_code (アボート理由)の階層構造と、特定のアボート理由に対して取得している情報をまとめる。各箇条書きにおいて、レベルが深くなるごとにエラー種別のカテゴリが分かれ、最下レベルにおいて返している情報やそれに関する備考をまとめる。
 
@@ -25,8 +26,8 @@
     - write preserve verify
       - CC_OCC_WP_VERIFY
         - 状況：実行中の LTX による write preserve を観測した。
-        - 返している情報:読み込み先で、wp が存在していた Storage 情報。
-        - 備考：どの read 操作に関してかは分からない。 wp verify は std::unique や std::sort を用いてテーブルレベルに圧縮しているため。
+        - 返している情報:読み込み先で、wp が存在していた Storage 情報. read 操作をした key string
+        - 備考：open_scan 時には key string を返していない。
     - phantom avoidance
       - CC_OCC_PHANTOM_AVOIDANCE
         - 状況： occ の read phase で観測した masstree node の状態が、 commit phase において変化していたため、phantom problem を起こしている懸念がある。

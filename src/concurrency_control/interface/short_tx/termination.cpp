@@ -247,8 +247,10 @@ static Status read_wp_verify(session* const ti, epoch::epoch_t ce,
             accessed_st.emplace_back(read_st);
             if (wp_verify(read_st, ce) != Status::OK) {
                 unlock_write_set(ti);
-                short_tx::abort(ti);
+                std::unique_lock<std::mutex> lk{ti->get_mtx_result_info()};
+                ti->get_result_info().set_key_storage_name(itr.get_rec_ptr()->get_key_view(), read_st);
                 ti->set_result(reason_code::CC_OCC_WP_VERIFY);
+                short_tx::abort(ti);
                 return Status::ERR_CC;
             }
         }
