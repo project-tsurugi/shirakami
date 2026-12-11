@@ -173,7 +173,7 @@ inline std::ostream& operator<<(std::ostream& out, const database_options& optio
                << ", enable_logging_detail_info:"
                << options.get_enable_logging_detail_info()
                << ", epoch_time:" << options.get_epoch_time()
-               << ", recover_max_parallelism_:"
+               << ", recover_max_parallelism:"
                << options.get_recover_max_parallelism()
                << ", waiting_resolver_threads:"
                << options.get_waiting_resolver_threads()
