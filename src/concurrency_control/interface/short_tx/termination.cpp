@@ -1,4 +1,6 @@
 
+#include <algorithm>
+
 #include "atomic_wrapper.h"
 #include "storage.h"
 
@@ -235,8 +237,23 @@ static Status read_wp_verify(session* const ti, epoch::epoch_t ce,
                              tid_word& commit_tid) {
     tid_word check{};
     std::vector<Storage> accessed_st{};
-    // read verify
     for (auto&& itr : ti->get_read_set_for_stx()) {
+        // wp verify (must do before read verify)
+        auto read_st = itr.get_storage();
+        // record read storage, and check wp once for each storage
+        // note: if read from many storages, using unordered_set will be faster
+        auto dup_it = std::find(accessed_st.begin(), accessed_st.end(), read_st);
+        if (dup_it == accessed_st.end()) {
+            accessed_st.emplace_back(read_st);
+            if (wp_verify(read_st, ce) != Status::OK) {
+                unlock_write_set(ti);
+                short_tx::abort(ti);
+                ti->set_result(reason_code::CC_OCC_WP_VERIFY);
+                return Status::ERR_CC;
+            }
+        }
+
+        // read verify
         auto* rec_ptr = itr.get_rec_ptr();
         check.get_obj() = loadAcquire(rec_ptr->get_tidw_ref().get_obj());
 
@@ -259,25 +276,8 @@ static Status read_wp_verify(session* const ti, epoch::epoch_t ce,
         }
         // ==============================
 
-        // log accessed storage
-        accessed_st.emplace_back(itr.get_storage());
-
         // compute timestamp
         commit_tid = std::max(check, commit_tid);
-    }
-
-    // wp verify
-    // reduce redundat
-    std::sort(accessed_st.begin(), accessed_st.end());
-    accessed_st.erase(std::unique(accessed_st.begin(), accessed_st.end()),
-                      accessed_st.end());
-    for (auto&& each_st : accessed_st) {
-        if (wp_verify(each_st, ce) != Status::OK) {
-            unlock_write_set(ti);
-            short_tx::abort(ti);
-            ti->set_result(reason_code::CC_OCC_WP_VERIFY);
-            return Status::ERR_CC;
-        }
     }
 
     return Status::OK;
