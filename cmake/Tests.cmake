@@ -1,4 +1,4 @@
-# Copyright 2019-2019 tsurugi project.
+# Copyright 2019-2026 Project Tsurugi.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -65,9 +65,6 @@ function(register_tests)
                     PRIVATE ${PROJECT_SOURCE_DIR}/src
                     PRIVATE ${PROJECT_SOURCE_DIR}/test/include
                     PRIVATE ${PROJECT_SOURCE_DIR}/include
-                    PRIVATE ${PROJECT_SOURCE_DIR}/third_party
-                    PRIVATE ${PROJECT_SOURCE_DIR}/third_party/msgpack-c/include
-                    PRIVATE ${PROJECT_SOURCE_DIR}/third_party/spdlog/include
                     )
             if(TARGET ${TESTS_TARGET})
                 if((fname MATCHES "clock_test") OR

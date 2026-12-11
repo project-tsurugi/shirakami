@@ -1,4 +1,3 @@
-#include <string.h>
 #include <mutex>
 #include <string>
 
@@ -57,7 +56,7 @@ TEST_F(upsert_after_delete, txs) { // NOLINT
               tx_begin({s1, transaction_options::transaction_type::SHORT}));
     std::string vb{};
     ASSERT_EQ(Status::OK, search_key(s1, st, k, vb));
-    ASSERT_EQ(memcmp(vb.data(), v.data(), v.size()), 0);
+    ASSERT_EQ(vb, v);
     ASSERT_EQ(Status::OK, commit(s1)); // NOLINT
     ASSERT_EQ(Status::OK, leave(s1));
     ASSERT_EQ(Status::OK, leave(s2));

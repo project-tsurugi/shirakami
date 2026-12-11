@@ -81,7 +81,7 @@ TEST_F(simple_upsert, upsert) { // NOLINT
               tx_begin({s, transaction_options::transaction_type::SHORT}));
     std::string vb{};
     ASSERT_EQ(Status::OK, search_key(s, st, k, vb));
-    ASSERT_EQ(memcmp(vb.data(), v2.data(), v2.size()), 0);
+    ASSERT_EQ(vb, v2);
     ASSERT_EQ(Status::OK, commit(s));
     ASSERT_EQ(Status::OK, leave(s));
 }
