@@ -1,14 +1,10 @@
 
 #include <xmmintrin.h>
 
-#include <array>
-#include <atomic>
 #include <mutex>
 #include <string_view>
 #include <thread>
-#include <vector>
 
-#include "atomic_wrapper.h"
 #include "test_tool.h"
 
 #include "concurrency_control/include/epoch.h"
@@ -50,7 +46,7 @@ private:
 TEST_F(short_read_from_scan_conflict_wp_test, short_find_wp) { // NOLINT
     // prepare test
     Storage st{};
-    ASSERT_EQ(Status::OK, create_storage("", st));
+    ASSERT_EQ(Status::OK, create_storage("s", st));
 
     Token s{}; // for short
     ASSERT_EQ(Status::OK, enter(s));
@@ -75,6 +71,8 @@ TEST_F(short_read_from_scan_conflict_wp_test, short_find_wp) { // NOLINT
     ScanHandle hd{};
     ASSERT_EQ(Status::ERR_CC, open_scan(s, st, "", scan_endpoint::INF, "",
                                         scan_endpoint::INF, hd));
+    ASSERT_EQ(transaction_result_info(s)->get_reason_code(), reason_code::CC_OCC_WP_VERIFY);
+    ASSERT_EQ(transaction_result_info(s)->get_storage_name(), "s");
 
     ASSERT_EQ(Status::OK, leave(s));
     ASSERT_EQ(Status::OK, leave(sl));
