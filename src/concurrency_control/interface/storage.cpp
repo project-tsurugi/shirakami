@@ -1,5 +1,5 @@
 /**
- * @file wp/storage.cpp
+ * @file
  */
 
 #include <cstdlib>
