@@ -356,6 +356,10 @@ public:
      */
     local_write_set& get_write_set() { return write_set_; }
 
+    std::vector<std::tuple<Storage, std::string, storage_option>>& get_created_storage_set() {
+        return created_storage_set_;
+    }
+
     /**
      * @brief get the yakushima token used by this session.
      */
@@ -520,6 +524,11 @@ public:
 
     void push_to_write_set(write_set_obj&& elem) {
         write_set_.push(this, std::move(elem));
+    }
+
+    void push_to_created_storage_set(Storage st, std::string_view key, storage_option opts) {
+VLOG(40) << "push_to_created_storage_set st:" << st << " key:" << key << " opts:" << opts;
+        created_storage_set_.emplace_back(st, key, opts);
     }
 
     // ========== start: setter
@@ -791,6 +800,11 @@ private:
      * @brief local write set.
      */
     local_write_set write_set_{};
+
+    /**
+     * @brief local created storage list.
+     */
+    std::vector<std::tuple<Storage, std::string, storage_option>> created_storage_set_{};
 
     /**
      * @brief The begin epoch of stx transaction begin used for GC.
