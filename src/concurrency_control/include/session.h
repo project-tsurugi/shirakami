@@ -526,7 +526,7 @@ public:
         write_set_.push(this, std::move(elem));
     }
 
-    void push_to_created_storage_set(Storage st, std::string_view key, storage_option opts) {
+    void push_to_created_storage_set(Storage st, std::string_view key, const storage_option& opts) {
 VLOG(40) << "push_to_created_storage_set st:" << st << " key:" << key << " opts:" << opts;
         created_storage_set_.emplace_back(st, key, opts);
     }
