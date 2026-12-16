@@ -133,6 +133,7 @@ static Status create_storage_body(Token token, std::string_view const key, Stora
     if (ret != Status::OK) { return ret; }
     // success create_storage
 
+    ti->push_to_created_storage_set(storage, key, options);
     // delay: storage::key_handle_map_push_storage_without_lock(key, storage)
     // delay: write_storage_metadata(key, storage, options);
     return Status::OK;

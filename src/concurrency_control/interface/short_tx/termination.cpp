@@ -177,6 +177,16 @@ Status abort(session* ti) { // NOLINT
      */
     change_inserting_records_state(ti);
 
+    // discard local storage
+    for (auto& [new_st, key, options] : ti->get_created_storage_set()) {
+VLOG(40) << new_st;
+        auto rc = storage::delete_storage(new_st);
+        if (rc != Status::OK) { // NOLINT
+            LOG_FIRST_N(ERROR, 1)
+                    << log_location_prefix << rc << ", unreachable path";
+        }
+    }
+
     ti->clean_up();
     return Status::OK;
 }
@@ -772,6 +782,31 @@ extern Status commit(session* const ti) {
     }
 
     compute_commit_tid(ti, ce, commit_tid);
+
+    // check local storage conflict
+    std::unique_lock st_lk{storage::get_mtx_key_handle_map()};
+    // check
+    for (auto& [new_st, key, opts] : ti->get_created_storage_set()) {
+        Storage st{};
+        if (storage::key_handle_map_get_storage_without_lock(key, st) ==
+            Status::OK) {
+            abort_and_call_ccb(Status::ERR_CC);
+            return Status::ERR_CC;
+        }
+    }
+
+    // all verify done, then expose
+
+    // expose local storage
+    for (auto& [new_st, key, options] : ti->get_created_storage_set()) {
+        if (storage::key_handle_map_push_storage_without_lock(key, new_st) != Status::OK) {
+            LOG_FIRST_N(ERROR, 1) << log_location_prefix << "unreachable path";
+            abort_and_call_ccb(Status::ERR_FATAL);
+            return Status::ERR_FATAL;
+        }
+        write_storage_metadata(ti, key, new_st, options);
+    }
+    st_lk.unlock();
 
     // write phase
     rc = write_phase(ti, ce);
