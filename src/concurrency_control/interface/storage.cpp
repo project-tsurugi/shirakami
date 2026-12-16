@@ -81,7 +81,7 @@ static Status create_storage_body(std::string_view const key, Storage& storage,
     auto ret = check_constraint_key_length(key);
     if (ret != Status::OK) { return ret; }
 
-    std::scoped_lock lk{storage::get_mtx_key_handle_map()};
+    std::unique_lock lk{storage::get_mtx_key_handle_map()};
     // check key existence
     Storage st{};
     if (storage::key_handle_map_get_storage_without_lock(key, st) ==
@@ -99,7 +99,7 @@ static Status create_storage_body(std::string_view const key, Storage& storage,
         LOG_FIRST_N(ERROR, 1) << log_location_prefix << "unreachable path";
         return Status::WARN_ALREADY_EXISTS;
     }
-
+    lk.unlock();
     write_storage_metadata(key, storage, options);
     return Status::OK;
 }
@@ -149,7 +149,7 @@ Status create_storage(Token token, std::string_view key, Storage& storage,
 }
 
 static Status delete_storage_body(Storage const storage) {
-    std::scoped_lock lk{storage::get_mtx_key_handle_map()};
+    std::unique_lock lk{storage::get_mtx_key_handle_map()};
     auto ret = storage::delete_storage(storage);
     if (ret != Status::OK) { return ret; }
     // delete_storage was succeeded
@@ -162,6 +162,7 @@ static Status delete_storage_body(Storage const storage) {
             LOG_FIRST_N(ERROR, 1) << log_location_prefix << "unreachable path";
             return Status::ERR_FATAL;
         }
+        lk.unlock();
 
         if (!get_is_shutdowning()) { remove_storage_metadata(key, storage); }
     }
