@@ -23,11 +23,6 @@ namespace shirakami {
 }
 
 [[maybe_unused]] static void displayRusageRUMaxrss() { // NOLINT
-    struct rusage r {};
-    if (getrusage(RUSAGE_SELF, &r) != 0) {
-        LOG_FIRST_N(ERROR, 1) << "getrusage error.";
-        return;
-    }
     std::size_t maxrss{getRusageRUMaxrss()};
     printf("maxrss:\t%ld kB\n", maxrss); // NOLINT
 }
