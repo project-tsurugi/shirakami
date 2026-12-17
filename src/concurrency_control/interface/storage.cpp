@@ -29,19 +29,12 @@ static void write_storage_metadata(std::string_view key, Storage st,
                                    storage_option const& options) {
     Token s{};
     while (enter(s) != Status::OK) { _mm_pause(); }
-    std::string value{};
-    // value = Storage + id + payload
-    value.append(reinterpret_cast<char*>(&st), sizeof(st)); // NOLINT
-    storage_option::id_t id = options.id();
-    value.append(reinterpret_cast<char*>(&id), sizeof(id)); // NOLINT
-    std::string payload{options.payload()};
-    value.append(payload);
     auto ret = tx_begin({s, transaction_options::transaction_type::SHORT});
     if (ret != Status::OK) {
         LOG_FIRST_N(ERROR, 1)
                 << log_location_prefix << "library programming error.";
     }
-    ret = upsert(s, storage::meta_storage, key, value);
+    ret = upsert(s, storage::meta_storage, key, storage_metadata(st, options).get_value());
     if (ret != Status::OK) {
         LOG_FIRST_N(ERROR, 1)
                 << log_location_prefix << "library programming error.";
@@ -233,18 +226,13 @@ static Status storage_get_options_body(Storage storage, storage_option& options)
         }
     }
     leave(s);
-    // value = Storage + id + payload
-    storage_option::id_t id{};
-    memcpy(&id, value.data() + sizeof(Storage), // NOLINT
-           sizeof(storage_option::id_t));
-    std::string payload{};
-    if (value.size() > sizeof(Storage) + sizeof(storage_option::id_t)) {
-        payload.append(value.data() + sizeof(Storage) +      // NOLINT
-                               sizeof(storage_option::id_t), // NOLINT
-                       value.size() - sizeof(Storage) -
-                               sizeof(storage_option::id_t));
+    auto sm = storage_metadata(value);
+    if (sm.is_invalid()) {
+        LOG_FIRST_N(ERROR, 1) << log_location_prefix << "unreachable path. data on meta_storage is broken. key: "
+                              << key;
+        return Status::ERR_FATAL;
     }
-    options = {id, payload};
+    options = sm.get_options();
     return Status::OK;
 }
 
@@ -268,13 +256,7 @@ static Status storage_set_options_body(Storage storage,
     Token s{};
     // get tx handle
     while (enter(s) != Status::OK) { _mm_pause(); }
-    std::string value{};
-    // value = Storage + id + payload
-    value.append(reinterpret_cast<char*>(&storage), sizeof(storage)); // NOLINT
-    storage_option::id_t id = options.id();
-    value.append(reinterpret_cast<char*>(&id), sizeof(id)); // NOLINT
-    std::string payload{options.payload()};
-    value.append(payload);
+    auto value = storage_metadata(storage, options).get_value();
     // store and log information
     ret = tx_begin({s, transaction_options::transaction_type::SHORT});
     if (ret != Status::OK) {
