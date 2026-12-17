@@ -177,6 +177,19 @@ Status abort(session* ti) { // NOLINT
      */
     change_inserting_records_state(ti);
 
+    // discard local storage
+    for (auto& [st, key, options] : ti->get_created_storage_set()) {
+        auto rc = storage::delete_storage(st);
+        if (rc != Status::OK) { // NOLINT
+            LOG_FIRST_N(ERROR, 1)
+                    << log_location_prefix << rc << ", unreachable path";
+        }
+        if (storage::key_handle_map_erase_storage(key) != Status::OK) {
+            LOG_FIRST_N(ERROR, 1) << log_location_prefix << "unreachable path";
+            return Status::ERR_FATAL;
+        }
+    }
+
     ti->clean_up();
     return Status::OK;
 }
@@ -631,6 +644,10 @@ static Status write_phase(session* ti, epoch::epoch_t ce) {
     {
 #ifdef PWAL
         std::unique_lock<std::mutex> lk0{ti->get_lpwal_handle().get_mtx_logs()};
+        for (auto& [st, key, options] : ti->get_created_storage_set()) {
+            lpwal::write_version_type wv{ti->get_mrc_tid().get_epoch(), ti->get_mrc_tid().get_tid() | (1UL << 63)}; // NOLINT
+            ti->get_lpwal_handle().push_log(lpwal::log_record(log_operation::ADD_STORAGE, wv, st, {}, {}, {}));
+        }
 #endif
         std::shared_lock<std::shared_mutex> lk{ti->get_write_set().get_mtx()};
         if (ti->get_write_set().get_for_batch()) {
@@ -726,6 +743,13 @@ extern Status commit(session* const ti) {
                                  0);
     };
 
+    // expose local storage (write_storage_metadata)
+    if (!ti->get_created_storage_set().empty()) {
+        for (auto& [st, key, options] : ti->get_created_storage_set()) {
+            write_storage_metadata(ti, key, st, options);
+        }
+    }
+
     // write lock phase
     tid_word commit_tid{};
     auto rc{write_lock(ti, commit_tid)};
@@ -759,6 +783,8 @@ extern Status commit(session* const ti) {
     }
 
     compute_commit_tid(ti, ce, commit_tid);
+
+    // all verify done, then expose
 
     // write phase
     rc = write_phase(ti, ce);
