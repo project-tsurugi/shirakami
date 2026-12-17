@@ -227,4 +227,6 @@ private:
     static inline std::shared_mutex mtx_key_handle_map_; // NOLINT
 };
 
+extern void write_storage_metadata(Token, std::string_view, Storage, storage_option const&);
+
 } // namespace shirakami

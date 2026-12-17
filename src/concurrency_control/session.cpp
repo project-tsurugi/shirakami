@@ -36,6 +36,7 @@ void session::clear_local_set() {
         set_read_area({});
     }
     sequence_set().clear();
+    created_storage_set_.clear();
 }
 
 void session::clear_tx_property() { set_tx_began(false); }

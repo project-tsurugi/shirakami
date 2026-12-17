@@ -25,6 +25,16 @@
 
 namespace shirakami {
 
+void write_storage_metadata(Token s, std::string_view key, Storage st,
+                            storage_option const& options) {
+    auto ret = upsert(s, storage::meta_storage, key, storage_metadata(st, options).get_value());
+    if (ret != Status::OK) {
+        LOG_FIRST_N(ERROR, 1)
+                << log_location_prefix << "library programming error.";
+        return;
+    }
+}
+
 static void write_storage_metadata(std::string_view key, Storage st,
                                    storage_option const& options) {
     Token s{};
@@ -34,12 +44,7 @@ static void write_storage_metadata(std::string_view key, Storage st,
         LOG_FIRST_N(ERROR, 1)
                 << log_location_prefix << "library programming error.";
     }
-    ret = upsert(s, storage::meta_storage, key, storage_metadata(st, options).get_value());
-    if (ret != Status::OK) {
-        LOG_FIRST_N(ERROR, 1)
-                << log_location_prefix << "library programming error.";
-        return;
-    }
+    write_storage_metadata(s, key, st, options);
     if (commit(s) == Status::OK) {
         leave(s);
         return;
@@ -71,10 +76,14 @@ static void remove_storage_metadata(std::string_view key, [[maybe_unused]] Stora
     LOG_FIRST_N(ERROR, 1) << log_location_prefix << "library programming error";
 }
 
-static Status create_storage_body(std::string_view const key, Storage& storage,
+static Status create_storage_body(Token token, std::string_view const key, Storage& storage,
                                   storage_option const& options) {
     auto ret = check_constraint_key_length(key);
     if (ret != Status::OK) { return ret; }
+    auto* ti = static_cast<session*>(token);
+    if (ti && ti->get_tx_type() != transaction_options::transaction_type::SHORT) {
+        return Status::WARN_ILLEGAL_OPERATION;
+    }
 
     std::scoped_lock lk{storage::get_mtx_key_handle_map()};
     // check key existence
@@ -89,20 +98,25 @@ static Status create_storage_body(std::string_view const key, Storage& storage,
     if (ret != Status::OK) { return ret; }
     // success create_storage
     // point (*2)
-    if (storage::key_handle_map_push_storage_without_lock(key, storage) !=
-        Status::OK) {
-        LOG_FIRST_N(ERROR, 1) << log_location_prefix << "unreachable path";
-        return Status::WARN_ALREADY_EXISTS;
-    }
+    if (!ti) {
+        if (storage::key_handle_map_push_storage_without_lock(key, storage) != Status::OK) {
+            LOG_FIRST_N(ERROR, 1) << log_location_prefix << "unreachable path";
+            return Status::WARN_ALREADY_EXISTS;
+        }
 
-    write_storage_metadata(key, storage, options);
+        write_storage_metadata(key, storage, options);
+    } else {
+        ti->push_to_created_storage_set(storage, key, options);
+        // delay: storage::key_handle_map_push_storage_without_lock(key, storage)
+        // delay: write_storage_metadata(key, storage, options);
+    }
     return Status::OK;
 }
 
 Status create_storage(std::string_view key, Storage& storage,
                       storage_option const& options) {
     shirakami_log_entry << "create_storage," shirakami_binstring(key) ", options: " << options;
-    auto ret = create_storage_body(key, storage, options);
+    auto ret = create_storage_body(nullptr, key, storage, options);
     shirakami_log_exit << "create_storage, Status: " << ret << ", storage: " << storage;
     return ret;
 }
@@ -110,9 +124,7 @@ Status create_storage(std::string_view key, Storage& storage,
 Status create_storage(Token token, std::string_view key, Storage& storage,
                       storage_option const& options) {
     shirakami_log_entry << "create_storage," shirakami_binstring(key) ", options: " << options << ", token: " << token;
-    // XXX: under development, simply ignores token
-    // TODO: implement
-    auto ret = create_storage_body(key, storage, options);
+    auto ret = create_storage_body(token, key, storage, options);
     shirakami_log_exit << "create_storage, Status: " << ret << ", storage: " << storage;
     return ret;
 }
