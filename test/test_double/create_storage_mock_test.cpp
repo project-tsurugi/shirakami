@@ -126,6 +126,48 @@ TEST_F(create_storage_mock_test, create_storage_crush_test) {
         EXPECT_EQ(std::get<0>(ops[idx_entry]), "remove_entry");
         EXPECT_EQ(std::get<1>(ops[idx_entry]), storage::meta_storage);
     }
+
+    // cleanup
+    ops.clear();
+
+    // transactional create
+    Token s{};
+    Storage st{};
+    ASSERT_OK(enter(s));
+    ASSERT_OK(tx_begin({s, transaction_options::transaction_type::SHORT}));
+    ASSERT_OK(create_storage(s, "s", st));
+    ASSERT_OK(upsert(s, st, "k", "v")); // can write to this storage
+
+    wait_epoch_update();
+    wait_epoch_update();
+    EXPECT_EQ(ops.size(), 0);
+
+    ASSERT_OK(commit(s));
+
+    wait_epoch_update();
+    wait_epoch_update();
+    {
+        ASSERT_EQ(ops.size(), 3);
+        int idx_storage = -1;
+        int idx_ms_entry = -1;
+        int idx_st_entry = -1;
+        for (int i = 0; i < 3; i++) {
+            if (std::get<0>(ops[i]) == "add_storage") { idx_storage = i; }
+            else if (std::get<1>(ops[i]) == storage::meta_storage) { idx_ms_entry = i; }
+            else { idx_st_entry = i; }
+        }
+        ASSERT_NE(idx_storage, -1);
+        ASSERT_NE(idx_ms_entry, -1);
+        ASSERT_NE(idx_st_entry, -1);
+        EXPECT_EQ(std::get<0>(ops[idx_storage]), "add_storage");
+        EXPECT_EQ(std::get<1>(ops[idx_storage]), st);
+        EXPECT_EQ(std::get<0>(ops[idx_ms_entry]), "add_entry");
+        EXPECT_EQ(std::get<1>(ops[idx_ms_entry]), storage::meta_storage);
+        EXPECT_EQ(std::get<0>(ops[idx_st_entry]), "add_entry");
+        EXPECT_EQ(std::get<1>(ops[idx_st_entry]), st);
+    }
+
+    ASSERT_OK(leave(s));
 }
 
 } // namespace shirakami::testing
