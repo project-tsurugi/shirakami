@@ -1,5 +1,5 @@
 /**
- * @file wp/storage.cpp
+ * @file
  */
 
 #include <cstdlib>
@@ -41,24 +41,24 @@ static void write_storage_metadata(std::string_view key, Storage st,
     while (enter(s) != Status::OK) { _mm_pause(); }
     auto ret = tx_begin({s, transaction_options::transaction_type::SHORT});
     if (ret != Status::OK) {
-        LOG_FIRST_N(ERROR, 1)
-                << log_location_prefix << "library programming error.";
+        LOG_FIRST_N(ERROR, 1) << log_location_prefix << "library programming error. Status: " << ret;
     }
     write_storage_metadata(s, key, st, options);
-    if (commit(s) == Status::OK) {
+    ret = commit(s);
+    if (ret == Status::OK) {
 #ifdef PWAL
         auto* ti = static_cast<session*>(s);
         // reuse mrc_tid of previous commit to calculate the write-version
-        lpwal::write_version_type wv{ti->get_mrc_tid().get_epoch(), ti->get_mrc_tid().get_tid() | (1UL << 63)};  // NOLINT
+        lpwal::write_version_type wv{ti->get_mrc_tid().get_epoch(), ti->get_mrc_tid().get_tid() | (1UL << 63)}; // NOLINT
         {
             std::unique_lock<std::mutex> lk{ti->get_lpwal_handle().get_mtx_logs()};
             ti->get_lpwal_handle().push_log(lpwal::log_record(log_operation::ADD_STORAGE, wv, st, {}, {}, {}));
         }
 #endif
-        leave(s);
-        return;
-    } // else
-    LOG_FIRST_N(ERROR, 1) << log_location_prefix << "library programming error";
+    } else {
+        LOG_FIRST_N(ERROR, 1) << log_location_prefix << "library programming error. Status: " << ret;
+    }
+    leave(s);
 }
 
 static void remove_storage_metadata(std::string_view key, [[maybe_unused]] Storage st) {
@@ -82,7 +82,7 @@ static void remove_storage_metadata(std::string_view key, [[maybe_unused]] Stora
 #ifdef PWAL
         auto* ti = static_cast<session*>(s);
         // reuse mrc_tid of previous commit to calculate the write-version
-        lpwal::write_version_type wv{ti->get_mrc_tid().get_epoch(), ti->get_mrc_tid().get_tid() | (1UL << 63)};  // NOLINT
+        lpwal::write_version_type wv{ti->get_mrc_tid().get_epoch(), ti->get_mrc_tid().get_tid() | (1UL << 63)}; // NOLINT
         // note: this write-version is calculated without reading any Records in this storage,
         // so it may be smaller than that of concurrent transactions writing this storage.
         {
@@ -90,10 +90,10 @@ static void remove_storage_metadata(std::string_view key, [[maybe_unused]] Stora
             ti->get_lpwal_handle().push_log(lpwal::log_record(log_operation::REMOVE_STORAGE, wv, st, {}, {}, {}));
         }
 #endif
-        leave(s);
-        return;
-    } // else
-    LOG_FIRST_N(ERROR, 1) << log_location_prefix << "library programming error";
+    } else {
+        LOG_FIRST_N(ERROR, 1) << log_location_prefix << "library programming error";
+    }
+    leave(s);
 }
 
 static Status create_storage_body(Token token, std::string_view const key, Storage& storage,
@@ -108,8 +108,7 @@ static Status create_storage_body(Token token, std::string_view const key, Stora
     std::scoped_lock lk{storage::get_mtx_key_handle_map()};
     // check key existence
     Storage st{};
-    if (storage::key_handle_map_get_storage_without_lock(key, st) ==
-        Status::OK) {
+    if (storage::key_handle_map_get_storage_without_lock(key, st) == Status::OK) {
         return Status::WARN_ALREADY_EXISTS;
     }
     // point (*1)
@@ -118,8 +117,7 @@ static Status create_storage_body(Token token, std::string_view const key, Stora
     if (ret != Status::OK) { return ret; }
     // success create_storage
     // point (*2)
-    if (storage::key_handle_map_push_storage_without_lock(key, storage) !=
-        Status::OK) {
+    if (storage::key_handle_map_push_storage_without_lock(key, storage) != Status::OK) {
         LOG_FIRST_N(ERROR, 1) << log_location_prefix << "unreachable path";
         return Status::WARN_ALREADY_EXISTS;
     }
@@ -127,8 +125,8 @@ static Status create_storage_body(Token token, std::string_view const key, Stora
     if (!ti) {
         write_storage_metadata(key, storage, options);
     } else {
+        // write_storage_metadata() is deferred until commit()
         ti->push_to_created_storage_set(storage, key, options);
-        // delay: write_storage_metadata(key, storage, options);
     }
     return Status::OK;
 }
@@ -154,8 +152,7 @@ static Status delete_storage_body(Storage const storage) {
     if (storage != shirakami::wp::get_page_set_meta_storage()) {
         std::scoped_lock lk{storage::get_mtx_key_handle_map()};
         std::string key{};
-        if (storage::key_handle_map_erase_storage_without_lock(storage, key) !=
-            Status::OK) {
+        if (storage::key_handle_map_erase_storage_without_lock(storage, key) != Status::OK) {
             return Status::WARN_INVALID_HANDLE;
         }
 
@@ -196,7 +193,7 @@ static Status list_storage_body(std::vector<std::string>& out) {
 Status list_storage(std::vector<std::string>& out) {
     shirakami_log_entry << "list_storage";
     auto ret = list_storage_body(out);
-    shirakami_log_exit << "list_storage";
+    shirakami_log_exit << "list_storage, Status: " << ret;
     return ret;
 }
 
@@ -381,7 +378,6 @@ Status storage::exist_storage(Storage storage) {
 }
 
 Status storage::delete_storage(Storage storage) {
-    // NOLINT
     std::unique_lock lk{garbage::get_mtx_cleaner()};
 
     std::string_view storage_view = {
