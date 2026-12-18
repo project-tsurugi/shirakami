@@ -98,18 +98,15 @@ static Status create_storage_body(Token token, std::string_view const key, Stora
     if (ret != Status::OK) { return ret; }
     // success create_storage
     // point (*2)
+    if (storage::key_handle_map_push_storage_without_lock(key, storage) != Status::OK) {
+        LOG_FIRST_N(ERROR, 1) << log_location_prefix << "unreachable path";
+        return Status::WARN_ALREADY_EXISTS;
+    }
+    lk.unlock();
     if (!ti) {
-        if (storage::key_handle_map_push_storage_without_lock(key, storage) != Status::OK) {
-            LOG_FIRST_N(ERROR, 1) << log_location_prefix << "unreachable path";
-            return Status::WARN_ALREADY_EXISTS;
-        }
-        lk.unlock();
-
         write_storage_metadata(key, storage, options);
     } else {
-        lk.unlock();
         ti->push_to_created_storage_set(storage, key, options);
-        // delay: storage::key_handle_map_push_storage_without_lock(key, storage)
         // delay: write_storage_metadata(key, storage, options);
     }
     return Status::OK;
