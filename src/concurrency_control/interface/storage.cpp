@@ -27,14 +27,7 @@ namespace shirakami {
 
 void write_storage_metadata(Token s, std::string_view key, Storage st,
                             storage_option const& options) {
-    std::string value{};
-    // value = Storage + id + payload
-    value.append(reinterpret_cast<char*>(&st), sizeof(st)); // NOLINT
-    storage_option::id_t id = options.id();
-    value.append(reinterpret_cast<char*>(&id), sizeof(id)); // NOLINT
-    std::string payload{options.payload()};
-    value.append(payload);
-    auto ret = upsert(s, storage::meta_storage, key, value);
+    auto ret = upsert(s, storage::meta_storage, key, storage_metadata(st, options).get_value());
     if (ret != Status::OK) {
         LOG_FIRST_N(ERROR, 1)
                 << log_location_prefix << "library programming error.";
@@ -265,18 +258,11 @@ static Status storage_get_options_body(Storage storage, storage_option& options)
         }
     }
     leave(s);
-    // value = Storage + id + payload
-    storage_option::id_t id{};
-    memcpy(&id, value.data() + sizeof(Storage), // NOLINT
-           sizeof(storage_option::id_t));
-    std::string payload{};
-    if (value.size() > sizeof(Storage) + sizeof(storage_option::id_t)) {
-        payload.append(value.data() + sizeof(Storage) +      // NOLINT
-                               sizeof(storage_option::id_t), // NOLINT
-                       value.size() - sizeof(Storage) -
-                               sizeof(storage_option::id_t));
+    auto sm = storage_metadata(value);
+    if (sm.get_storage() == storage_id_undefined && sm.get_options().id() == storage_id_undefined) {
+        LOG(ERROR) << log_location_prefix << "unreachable path";
     }
-    options = {id, payload};
+    options = sm.get_options();
     return Status::OK;
 }
 
@@ -300,13 +286,7 @@ static Status storage_set_options_body(Storage storage,
     Token s{};
     // get tx handle
     while (enter(s) != Status::OK) { _mm_pause(); }
-    std::string value{};
-    // value = Storage + id + payload
-    value.append(reinterpret_cast<char*>(&storage), sizeof(storage)); // NOLINT
-    storage_option::id_t id = options.id();
-    value.append(reinterpret_cast<char*>(&id), sizeof(id)); // NOLINT
-    std::string payload{options.payload()};
-    value.append(payload);
+    auto value = storage_metadata(storage, options).get_value();
     // store and log information
     ret = tx_begin({s, transaction_options::transaction_type::SHORT});
     if (ret != Status::OK) {
