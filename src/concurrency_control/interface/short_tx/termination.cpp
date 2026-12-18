@@ -180,11 +180,8 @@ Status abort(session* ti) { // NOLINT
     // discard local storage
     for (auto& [new_st, key, options] : ti->get_created_storage_set()) {
 VLOG(40) << new_st;
-        std::string_view storage_view = {
-                reinterpret_cast<char*>(&new_st), // NOLINT
-                sizeof(Storage)};
-        auto rc = yakushima::delete_storage(storage_view);
-        if (yakushima::status::OK != rc) { // NOLINT
+        auto rc = storage::delete_storage(new_st);
+        if (rc != Status::OK) { // NOLINT
             LOG_FIRST_N(ERROR, 1)
                     << log_location_prefix << rc << ", unreachable path";
         }
