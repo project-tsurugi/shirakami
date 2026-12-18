@@ -747,6 +747,13 @@ extern Status commit(session* const ti) {
                                  0);
     };
 
+    // expose local storage (write_storage_metadata)
+    if (!ti->get_created_storage_set().empty()) {
+        for (auto& [new_st, key, options] : ti->get_created_storage_set()) {
+            write_storage_metadata(ti, key, new_st, options);
+        }
+    }
+
     // write lock phase
     tid_word commit_tid{};
     auto rc{write_lock(ti, commit_tid)};
@@ -806,7 +813,7 @@ extern Status commit(session* const ti) {
                 abort_and_call_ccb(Status::ERR_FATAL);
                 return Status::ERR_FATAL;
             }
-            write_storage_metadata(ti, key, new_st, options);
+//            write_storage_metadata(ti, key, new_st, options);
         }
         st_lk.unlock();
     }
