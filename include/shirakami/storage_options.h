@@ -62,7 +62,7 @@ public:
     storage_metadata(Storage st, storage_option const& options)
             : st_(st), id_(options.id()), payload_(options.payload()) {}
 
-    storage_metadata(const std::string& val) {
+    explicit storage_metadata(const std::string& val) {
         if (val.size() < (sizeof(st_) + sizeof(id_))) {
             // val size < Storage + id_t + payload
             st_ = storage_id_undefined;
@@ -78,7 +78,7 @@ public:
         payload_ = val.substr(off_payload);
     }
 
-    std::string get_value() const {
+    [[nodiscard]] std::string get_value() const {
         std::string value{};
         value.reserve(sizeof(st_) + sizeof(id_) + payload_.size());
         value.append(reinterpret_cast<const char*>(&st_), sizeof(st_)); // NOLINT
@@ -87,8 +87,8 @@ public:
         return value;
     }
 
-    Storage get_storage() const { return st_; }
-    storage_option get_options() const { return {id_, payload_}; }
+    [[nodiscard]] Storage get_storage() const { return st_; }
+    [[nodiscard]] storage_option get_options() const { return {id_, payload_}; }
 
 private:
     Storage st_{};
