@@ -28,6 +28,17 @@ namespace log_channel_add_entry2 {
 }
 
 // MEMBER_FUNC_DEF
+//   nickname log_channel_add_storage
+//   cppname  void limestone::api::log_channel::add_storage(limestone::api::storage_id_type storage_id, limestone::api::write_version_type write_version)
+//   cname    _ZN9limestone3api11log_channel11add_storageEmNS0_18write_version_typeE
+namespace log_channel_add_storage {
+    using orig_type = void(*)(limestone::api::log_channel*, limestone::api::storage_id_type storage_id, limestone::api::write_version_type write_version);
+    using hook_type = std::function<void(orig_type orig_func, limestone::api::log_channel*, limestone::api::storage_id_type storage_id, limestone::api::write_version_type write_version)>;
+    extern hook_type hook_func;
+    constexpr const char sym_name[] = "_ZN9limestone3api11log_channel11add_storageEmNS0_18write_version_typeE";
+}
+
+// MEMBER_FUNC_DEF
 //   nickname datastore_switch_available_boundary_version
 //   cppname  void limestone::api::datastore::switch_available_boundary_version(limestone::api::write_version_type version)
 //   cname    _ZN9limestone3api9datastore33switch_available_boundary_versionENS0_18write_version_typeE
