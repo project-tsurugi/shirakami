@@ -360,6 +360,16 @@ public:
         return created_storage_set_;
     }
 
+    Status get_created_storage(std::string_view const key, Storage& out) {
+        for (auto& [st, k, opts] : created_storage_set_) {
+            if (key == k) {
+                out = st;
+                return Status::OK;
+            }
+        }
+        return Status::WARN_NOT_FOUND;
+    }
+
     /**
      * @brief get the yakushima token used by this session.
      */

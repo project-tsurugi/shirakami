@@ -203,16 +203,28 @@ Status delete_storage(Storage const storage) {
     return ret;
 }
 
-static Status get_storage_body(std::string_view const key, Storage& out) {
+static Status get_storage_body(std::string_view const key, Storage& out, Token token) {
     auto ret = check_constraint_key_length(key);
     if (ret != Status::OK) { return ret; }
 
+    if (token) {
+        auto* ti = static_cast<session*>(token);
+        ret = ti->get_created_storage(key, out);
+        if (ret == Status::OK) { return Status::OK; }
+    }
     return storage::key_handle_map_get_storage(key, out);
 }
 
 Status get_storage(std::string_view key, Storage& out) {
     shirakami_log_entry << "get_storage," shirakami_binstring(key);
-    auto ret = get_storage_body(key, out);
+    auto ret = get_storage_body(key, out, nullptr);
+    shirakami_log_exit << "get_storage, Status: " << ret << ", out: " << out;
+    return ret;
+}
+
+Status get_storage(Token token, std::string_view key, Storage& out) {
+    shirakami_log_entry << "get_storage, token: " << token << "," shirakami_binstring(key);
+    auto ret = get_storage_body(key, out, token);
     shirakami_log_exit << "get_storage, Status: " << ret << ", out: " << out;
     return ret;
 }

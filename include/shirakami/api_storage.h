@@ -55,6 +55,11 @@ Status delete_storage(Storage storage);
 Status get_storage(std::string_view key, Storage& out);
 
 /**
+ * @brief transactional version of get_storage (under development).
+ */
+Status get_storage(Token token, std::string_view key, Storage& out);
+
+/**
  * @brief Get a list of existing storage key.
  * @param[out] out the list of existing storage.
  * @return Status::OK success including out is empty.
