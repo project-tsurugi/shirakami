@@ -41,15 +41,6 @@ static void write_storage_metadata(std::string_view key, Storage st,
         return;
     }
     if (commit(s) == Status::OK) {
-#ifdef PWAL
-        auto* ti = static_cast<session*>(s);
-        // reuse mrc_tid of previous commit to calculate the write-version
-        lpwal::write_version_type wv{ti->get_mrc_tid().get_epoch(), ti->get_mrc_tid().get_tid() | (1UL << 63)};  // NOLINT
-        {
-            std::unique_lock<std::mutex> lk{ti->get_lpwal_handle().get_mtx_logs()};
-            ti->get_lpwal_handle().push_log(lpwal::log_record(log_operation::ADD_STORAGE, wv, st, {}, {}, {}));
-        }
-#endif
         leave(s);
         return;
     } // else
@@ -74,17 +65,6 @@ static void remove_storage_metadata(std::string_view key, [[maybe_unused]] Stora
         return;
     }
     if (commit(s) == Status::OK) {
-#ifdef PWAL
-        auto* ti = static_cast<session*>(s);
-        // reuse mrc_tid of previous commit to calculate the write-version
-        lpwal::write_version_type wv{ti->get_mrc_tid().get_epoch(), ti->get_mrc_tid().get_tid() | (1UL << 63)};  // NOLINT
-        // note: this write-version is calculated without reading any Records in this storage,
-        // so it may be smaller than that of concurrent transactions writing this storage.
-        {
-            std::unique_lock<std::mutex> lk{ti->get_lpwal_handle().get_mtx_logs()};
-            ti->get_lpwal_handle().push_log(lpwal::log_record(log_operation::REMOVE_STORAGE, wv, st, {}, {}, {}));
-        }
-#endif
         leave(s);
         return;
     } // else

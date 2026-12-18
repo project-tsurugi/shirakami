@@ -607,7 +607,8 @@ static Status write_phase(session* ti, epoch::epoch_t ce) {
             }
         }
         lpwal::write_version_type::minor_write_version_type minor_version = 1;
-        if (wso_ptr->get_storage() == storage::sequence_storage) {
+        auto st = wso_ptr->get_storage();
+        if (st == storage::sequence_storage) {
             SequenceVersion version{};
             memcpy(&version, val.data(), sizeof(version));
             minor_version = version;
@@ -618,12 +619,24 @@ static Status write_phase(session* ti, epoch::epoch_t ce) {
              */
             minor_version <<= 63; // NOLINT
             minor_version |= update_tid.get_tid();
+            if (st == storage::meta_storage) {
+                auto sm = storage_metadata(val);
+                if (sm.get_storage() == storage_id_undefined && sm.get_options().id() == storage_id_undefined) {
+                    LOG_FIRST_N(ERROR, 1) << log_location_prefix << "unreachable path";
+                }
+                // note for REMOVE_STORAGE: this write-version is calculated without reading any Records in
+                // this storage, so it may be smaller than that of concurrent transactions writing this storage.
+                ti->get_lpwal_handle().push_log(shirakami::lpwal::log_record(
+                        (lo == log_operation::DELETE) ? log_operation::REMOVE_STORAGE : log_operation::ADD_STORAGE,
+                        lpwal::write_version_type(update_tid.get_epoch(), minor_version),
+                        sm.get_storage(), {}, {}, {}));
+            }
         }
         ti->get_lpwal_handle().push_log(shirakami::lpwal::log_record(
                 lo,
                 lpwal::write_version_type(update_tid.get_epoch(),
                                           minor_version),
-                wso_ptr->get_storage(), key, val, wso_ptr->get_lobs()));
+                st, key, val, wso_ptr->get_lobs()));
 #endif
         return Status::OK;
     };
