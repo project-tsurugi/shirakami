@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <cstring>
 #include <ostream>
 
 #include "logging.h"
@@ -55,5 +56,48 @@ inline std::ostream& operator<<(std::ostream& out,
         << ", payload: " << shirakami_binstring(options.payload());
     return out;
 }
+
+class storage_metadata {
+public:
+    storage_metadata(Storage st, storage_option const& options)
+            : st_(st), id_(options.id()), payload_(options.payload()) {}
+
+    explicit storage_metadata(const std::string& val) {
+        if (val.size() < (sizeof(st_) + sizeof(id_))) {
+            // val size < Storage + id_t + payload
+            st_ = storage_id_undefined;
+            id_ = storage_id_undefined;
+            payload_ = {};
+            return;
+        }
+        constexpr std::size_t off_st = 0;
+        constexpr std::size_t off_id = off_st + sizeof(st_);
+        constexpr std::size_t off_payload = off_id + sizeof(id_);
+        memcpy(&st_, val.data() + off_st, sizeof(st_)); // NOLINT
+        memcpy(&id_, val.data() + off_id, sizeof(id_)); // NOLINT
+        payload_ = val.substr(off_payload);
+    }
+
+    [[nodiscard]] std::string get_value() const {
+        std::string value{};
+        value.reserve(sizeof(st_) + sizeof(id_) + payload_.size());
+        value.append(reinterpret_cast<const char*>(&st_), sizeof(st_)); // NOLINT
+        value.append(reinterpret_cast<const char*>(&id_), sizeof(id_)); // NOLINT
+        value.append(payload_);
+        return value;
+    }
+
+    [[nodiscard]] Storage get_storage() const { return st_; }
+    [[nodiscard]] storage_option get_options() const { return {id_, payload_}; }
+
+    [[nodiscard]] bool is_invalid() const {
+        return st_ == storage_id_undefined && id_ == storage_id_undefined;
+    }
+
+private:
+    Storage st_{};
+    storage_option::id_t id_{};
+    std::string payload_{};
+};
 
 } // namespace shirakami

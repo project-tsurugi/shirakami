@@ -103,25 +103,14 @@ static auto recovery_from_cursor(std::unique_ptr<limestone::api::cursor> cursor)
         // check storage
         if (st == storage::meta_storage) {
             // recovery storage. The storage may have not been operated.
-            Storage st2{};
-            if (val.size() < (sizeof(st2) + sizeof(storage_option::id_t))) {
-                // val size < Storage + id_t + payload
+            auto sm = storage_metadata(val);
+            if (sm.is_invalid()) {
                 LOG(FATAL) << log_location_prefix << "unreachable path";
             }
-            memcpy(&st2, val.data(), sizeof(st2));
-            storage_option::id_t id{};
-            memcpy(&id, val.data() + sizeof(st2), sizeof(id)); // NOLINT
-            std::string payload{};
-            if (val.size() > sizeof(st2) + sizeof(id)) {
-                payload.append(val.data() + sizeof(st2) + sizeof(id), // NOLINT
-                               val.size() - sizeof(st2) - sizeof(id));
-            }
-            std::string new_value{};
-            new_value.append(reinterpret_cast<const char*>(&st2), // NOLINT
-                             sizeof(st2));
-            new_value.append(reinterpret_cast<const char*>(&id), // NOLINT
-                             sizeof(id));
-            new_value.append(payload);
+            Storage st2{sm.get_storage()};
+            storage_option::id_t id{sm.get_options().id()};
+            std::string payload{sm.get_options().payload()};
+            std::string new_value{sm.get_value()};
             // check st2 existence
             auto ret = shirakami::storage::exist_storage(st2);
             if (ret == Status::OK) {
