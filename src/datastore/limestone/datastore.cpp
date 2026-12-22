@@ -114,40 +114,25 @@ static auto recovery_from_cursor(std::unique_ptr<limestone::api::cursor> cursor)
             // check st2 existence
             auto ret = shirakami::storage::exist_storage(st2);
             if (ret == Status::OK) {
-                /**
-                 * There must be normal entry for st2 and it was already
-                 * processed.
-                 * Try to create in-memory entry about storage info and update
-                 * key_handle_map.
-                 */
-                put_data(storage::meta_storage, key, new_value);
-                if (storage::key_handle_map_push_storage(key, st2) !=
-                    Status::OK) {
-                    // Does DML create key handle map entry?
-                    LOG(FATAL) << log_location_prefix << "library programming error.";
-                }
+                // There must be normal entry for st2 and it was already processed. (implicitly create storage)
             } else {
                 // not exist, so create.
                 auto ret = shirakami::storage::register_storage(st2,
                                                                 {id, payload});
-                if (ret != Status::OK) {
-                    /**
-                     * This process was done because
-                     * shirakami::storage::exist_storage(st2) said not exist,
-                     * but it can't register_storage.
-                     */
+                if (ret == Status::OK) { // NOLINT(*-branch-clone)
+                    // ok
+                } else if (ret == Status::WARN_ALREADY_EXISTS) {
+                    // maybe concurrently registered by processing normal entry for st2, simply igonre
+                } else { // ERR_FATAL, ERR_FATAL_INDEX
                     LOG(FATAL) << log_location_prefix << "library programming error.";
                 }
-                if (storage::key_handle_map_push_storage(key, st2) !=
-                    Status::OK) {
-                    /**
-                     * This process was done because
-                     * shirakami::register_storage(st2, {id, payload}) was
-                     * succeeded but it can't create entry of this map.
-                     */
-                    LOG(FATAL) << log_location_prefix << "library programming error.";
-                }
-                put_data(storage::meta_storage, key, new_value);
+            }
+            // Try to create/update in-memory entry about storage info and update key_handle_map.
+            put_data(storage::meta_storage, key, new_value);
+            if (storage::key_handle_map_push_storage(key, st2) != Status::OK) {
+                // same key is already registered, but this is only registerd here
+                // and storage::meta_storage record must be unique
+                LOG(FATAL) << log_location_prefix << "library programming error.";
             }
             st_list.emplace_back(st2);
         } else if (st == storage::sequence_storage) {
