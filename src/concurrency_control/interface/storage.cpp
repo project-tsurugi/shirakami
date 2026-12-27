@@ -138,22 +138,22 @@ Status create_storage(Token token, std::string_view key, Storage& storage,
 }
 
 static Status delete_storage_body(Storage const storage) {
-    std::scoped_lock lk{storage::get_mtx_key_handle_map()};
-    auto ret = storage::delete_storage(storage);
-    if (ret != Status::OK) { return ret; }
-    // delete_storage was succeeded
-
-    // point (*2)
+    // remove from key_handle_map -> storage::delete_storage
     if (storage != shirakami::wp::get_page_set_meta_storage()) {
+        std::scoped_lock lk{storage::get_mtx_key_handle_map()};
         std::string key{};
         if (storage::key_handle_map_erase_storage_without_lock(storage, key) !=
             Status::OK) {
-            LOG_FIRST_N(ERROR, 1) << log_location_prefix << "unreachable path";
-            return Status::ERR_FATAL;
+            return Status::WARN_INVALID_HANDLE;
         }
 
         if (!get_is_shutdowning()) { remove_storage_metadata(key, storage); }
     }
+
+    auto ret = storage::delete_storage(storage);
+    if (ret != Status::OK) { return ret; }
+    // delete_storage was succeeded
+
     return Status::OK;
 }
 
