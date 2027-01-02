@@ -645,7 +645,7 @@ static Status write_phase(session* ti, epoch::epoch_t ce) {
 #ifdef PWAL
         std::unique_lock<std::mutex> lk0{ti->get_lpwal_handle().get_mtx_logs()};
         for (auto& [st, key, options] : ti->get_created_storage_set()) {
-            lpwal::write_version_type wv{ti->get_mrc_tid().get_epoch(), ti->get_mrc_tid().get_tid() | (1UL << 63)}; // NOLINT
+            lpwal::write_version_type wv{ti->get_mrc_tid().get_epoch(), ti->get_mrc_tid().get_tid() | (1UL << 63)}; // NOLINT // ???
             ti->get_lpwal_handle().push_log(lpwal::log_record(log_operation::ADD_STORAGE, wv, st, {}, {}, {}));
         }
 #endif
